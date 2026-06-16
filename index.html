@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Arknights:Endfield Gear Tracker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0a; color: #e0e0e0;
+    font-family: 'Courier New','Source Code Pro','Consolas',monospace;
+    min-height: 100vh; padding: 1.5rem;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+  .main-container { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 2rem; }
+  h1 { font-size:2rem; letter-spacing:.1em; color:#fff; border-bottom:2px solid #f0c040; padding-bottom:.5rem; text-shadow:0 0 8px rgba(240,192,64,.4); }
+  .section-title { font-size:1.3rem; color:#f0c040; margin-bottom:1rem; text-transform:uppercase; letter-spacing:.08em; }
+  .filter-panel { display:flex; flex-wrap:wrap; gap:1rem; background:#111; border:1px solid #333; padding:1rem; border-radius:6px; align-items:flex-end; }
+  .filter-group { display:flex; flex-direction:column; gap:.3rem; }
+  .filter-group label { font-size:.8rem; color:#888; text-transform:uppercase; }
+  .filter-group select { background:#121212; border:1px solid #333; color:#e0e0e0; padding:.5rem 1rem; font-family:inherit; border-radius:4px; min-width:140px; cursor:pointer; outline:none; transition:border .2s; }
+  .filter-group select:focus { border-color:#f0c040; }
+  .filter-group select:disabled { opacity:.4; cursor:not-allowed; border-color:#444; background:#0a0a0a; }
+  .btn { background:#1a1a1a; border:1px solid #f0c040; color:#f0c040; padding:.5rem 1.2rem; border-radius:4px; font-family:inherit; font-weight:bold; cursor:pointer; text-transform:uppercase; letter-spacing:.05em; transition:all .2s; box-shadow:0 0 6px rgba(240,192,64,.2); }
+  .btn:hover { background:#f0c040; color:#0a0a0a; box-shadow:0 0 12px rgba(240,192,64,.6); }
+  .btn-sm { padding:.3rem .7rem; font-size:.8rem; }
+  .item-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:.8rem; max-height:400px; overflow-y:auto; padding-right:.5rem; }
+  .item-card { background:#0f0f0f; border:1px solid #262626; border-left:4px solid #f0c040; padding:.8rem; border-radius:4px; display:flex; flex-direction:column; gap:.5rem; }
+  .item-card .name { font-weight:bold; color:#fff; font-size:1rem; }
+  .item-card .tags { display:flex; gap:.4rem; flex-wrap:wrap; font-size:.75rem; }
+  .tag { background:#1a1a1a; border:1px solid #444; color:#aaa; padding:.2rem .5rem; border-radius:3px; }
+  .tag.prefix { border-color:#f0c040; color:#f0c040; }
+  .tag.slot { border-color:#777; }
+  .add-to-list-row { display:flex; gap:.4rem; align-items:center; margin-top:.3rem; }
+  .add-to-list-row input { width:60px; background:#121212; border:1px solid #555; color:#fff; padding:.3rem; border-radius:3px; font-family:inherit; text-align:center; }
+  .no-result { color:#666; text-align:center; padding:2rem; grid-column:1/-1; }
+  .track-list { list-style:none; display:flex; flex-direction:column; gap:.7rem; }
+  .track-item { background:#0f0f0f; border:1px solid #262626; border-left:4px solid #f0c040; border-radius:4px; padding:.8rem 1rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+  .track-info { display:flex; flex-direction:column; gap:.3rem; min-width:140px; }
+  .track-name { font-weight:bold; color:#fff; }
+  .track-detail { font-size:.8rem; color:#aaa; }
+  .counter { display:flex; align-items:center; gap:.5rem; }
+  .counter strong { color:#f0c040; font-size:1.1rem; min-width:1.5rem; text-align:center; }
+  .progress-bar-bg { width:100%; height:5px; background:#1e1e1e; border-radius:3px; margin-top:.3rem; }
+  .progress-bar-fill { height:100%; background:#f0c040; box-shadow:0 0 8px #f0c040; border-radius:3px; transition:width .3s; }
+  .missing-badge { color:#f0c040; font-size:.8rem; }
+  .summary { background:#111; border:1px solid #333; padding:1rem; border-radius:6px; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; margin-top:1rem; }
+  .summary-item { color:#ccc; }
+  .summary-number { font-size:1.3rem; font-weight:bold; color:#f0c040; margin-right:.2rem; }
+  .delete-btn { background:transparent; border:1px solid #555; color:#888; cursor:pointer; padding:.2rem .5rem; font-family:inherit; border-radius:3px; font-size:.7rem; }
+  .delete-btn:hover { border-color:#f0c040; color:#f0c040; }
+  .modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.8); display:flex; align-items:center; justify-content:center; z-index:10000; backdrop-filter:blur(4px); }
+  .modal { background:#0f0f0f; border:1px solid #f0c040; padding:2rem; border-radius:8px; width:90%; max-width:500px; display:flex; flex-direction:column; gap:1rem; max-height:80vh; overflow-y:auto; }
+  .modal input,.modal select { background:#121212; border:1px solid #333; color:#fff; padding:.6rem; font-family:inherit; border-radius:4px; }
+  .modal input:focus,.modal select:focus,.ocr-text-input:focus,.paste-area:focus { border-color:#f0c040; outline:none; }
+  .modal-actions { display:flex; gap:1rem; justify-content:flex-end; }
+  .hidden { display:none!important; }
+  .ocr-result-item { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.5rem 0; border-bottom:1px solid #242424; }
+  .ocr-result-item label { flex:1; cursor:pointer; }
+  .ocr-result-item input[type="checkbox"] { margin-right:0.5rem; transform:scale(1.2); accent-color:#f0c040; }
+  .ocr-raw-text { background:#121212; border:1px solid #333; padding:0.8rem; font-size:0.8rem; color:#aaa; max-height:120px; overflow-y:auto; white-space:pre-wrap; border-radius:4px; margin-bottom:0.5rem; }
+  .ocr-status { color:#f0c040; text-align:center; padding:1rem; }
+  .paste-area { width:100%; min-height:120px; background:#121212; border:1px solid #333; color:#ccc; font-family:inherit; padding:0.8rem; border-radius:4px; resize:vertical; margin-top:0.5rem; }
+  .site-footer { text-align:center; color:#555; font-size:0.8rem; margin-top:3rem; padding-top:1.5rem; border-top:1px solid #222; line-height:1.6; }
+
+  .image-ocr-modal { max-width: 960px; width: 96%; }
+  .image-ocr-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1rem; }
+  .image-canvas-wrap {
+    position: relative; width: 100%; max-height: 70vh; overflow: auto;
+    border: 1px solid #333; background: #050505; border-radius: 6px; touch-action: none;
+  }
+  #imageOcrCanvas { display: block; max-width: 100%; height: auto; cursor: crosshair; }
+  .crop-preview-box { border: 1px solid #333; background: #111; border-radius: 4px; padding: .5rem; }
+  #cropPreviewCanvas { width: 100%; background: #000; border: 1px solid #333; border-radius: 3px; }
+  .ocr-side-panel { display: flex; flex-direction: column; gap: .8rem; }
+  .ocr-help { color: #888; font-size: .8rem; line-height: 1.5; }
+  .ocr-text-input {
+    width: 100%; min-height: 70px; background: #121212; border: 1px solid #333;
+    color: #eee; font-family: inherit; padding: .6rem; border-radius: 4px; resize: vertical;
+  }
+  .crop-candidate {
+    border: 1px solid #333; background: #101010; border-left: 3px solid #f0c040;
+    border-radius: 4px; padding: .5rem; font-size: .85rem; display: flex; flex-direction: column; gap: .3rem;
+  }
+  .crop-candidate strong { color: #fff; }
+  .crop-candidate small { color: #888; }
+  .crop-candidate-row { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
+
+  @media (max-width: 760px) {
+    .image-ocr-layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="main-container">
+  <h1>终末地装备筛选器</h1>
+  <div>
+    <div class="section-title">筛选装备</div>
+    <div class="filter-panel">
+      <div class="filter-group"><label>装备组 / 独立</label><select id="filterGroup" onchange="handleGroupChange()"><option value="全部">全部</option></select></div>
+      <div class="filter-group"><label>前缀</label><select id="filterPrefix" onchange="applyFilters()"><option value="全部">全部</option></select></div>
+      <div class="filter-group"><label>部位</label><select id="filterSlot" onchange="applyFilters()"><option value="全部">全部</option></select></div>
+      <button class="btn" onclick="openManager()">管理装备库</button>
+    </div>
+    <div style="display:flex; gap:1rem; margin-top:1rem; align-items:center;">
+      <button class="btn" id="uploadBtn">上传图片 / 框选识别</button>
+      <input type="file" id="ocrFileInput" accept="image/*" class="hidden" onchange="handleOCRUpload(event)">
+      <button class="btn" onclick="openPasteModal()">粘贴OCR文本</button>
+      <span id="ocrLoading" class="hidden" style="color:#f0c040; font-size:0.8rem;">识别中... (首次加载语言包可能需要几十秒)</span>
+    </div>
+  </div>
+
+  <div class="section-title" style="margin-top:1rem;">筛选结果</div>
+  <div class="item-grid" id="filteredResults"><div class="no-result">请选择筛选条件或识别截图</div></div>
+
+  <div>
+    <div class="section-title" style="margin-top:2rem;">追踪清单</div>
+    <ul class="track-list" id="trackList"></ul>
+    <div class="summary" id="summary" style="display:none;">
+      <div class="summary-item">总需 <span class="summary-number" id="totalNeed">0</span></div>
+      <div class="summary-item">已有 <span class="summary-number" id="totalHave">0</span></div>
+      <div class="summary-item">还缺 <span class="summary-number" id="totalMissing">0</span></div>
+      <div class="summary-item">进度 <span class="summary-number" id="totalPercent">0%</span></div>
+    </div>
+    <button class="delete-btn" style="margin-top:1rem;" onclick="resetTrack()">清空追踪清单</button>
+  </div>
+</div>
+
+<footer class="site-footer">
+  Arknights: Endfield Gear Tracker V1.0 · by 阿泽<br>
+  终末地装备筛选器 · 免费开源工具，仅供玩家交流使用，请勿用于任何商业盈利或倒卖行为。
+</footer>
+
+<div class="modal-overlay hidden" id="managerModal">
+  <div class="modal">
+    <h3 style="color:#f0c040;">管理装备库</h3>
+    <input type="text" id="newEqName" placeholder="装备名称">
+    <input type="text" id="newEqGroup" placeholder="装备组（独立装备留空）">
+    <input type="text" id="newEqPrefix" placeholder="前缀（独立装备不填）">
+    <select id="newEqSlot"><option value="护甲">护甲</option><option value="护手">护手</option><option value="配件">配件</option></select>
+    <button class="btn" onclick="addEquipment()">添加装备</button>
+    <div style="max-height:250px;overflow-y:auto;margin-top:1rem;border-top:1px solid #333;padding-top:1rem;">
+      <div id="equipLibList" style="font-size:.85rem;color:#ccc;"></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeManager()">关闭</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="ocrResultModal">
+  <div class="modal" style="max-width:600px;">
+    <h3 style="color:#f0c040;">识别到的装备</h3>
+    <div class="ocr-raw-text" id="ocrRawText" style="display:none;"></div>
+    <div><button class="btn btn-sm" onclick="toggleRawText()" style="margin-bottom:0.5rem;">显示/隐藏原始文本</button></div>
+    <div id="ocrMatches"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeOCRResult()">取消</button>
+      <button class="btn" onclick="batchAddToTrack()">批量加入清单</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="pasteModal">
+  <div class="modal" style="max-width:600px;">
+    <h3 style="color:#f0c040;">粘贴 OCR 识别文本</h3>
+    <p style="color:#888; font-size:0.8rem;">将截图识别后的文本粘贴到下方，点击“解析匹配”。</p>
+    <textarea class="paste-area" id="pasteText" placeholder="在此粘贴 OCR 文本..."></textarea>
+    <div class="modal-actions">
+      <button class="btn" onclick="closePasteModal()">取消</button>
+      <button class="btn" onclick="parsePastedText()">解析匹配</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="imageOcrModal">
+  <div class="modal image-ocr-modal">
+    <h3 style="color:#f0c040;">上传图片 / 框选识别</h3>
+    <div class="image-ocr-layout">
+      <div>
+        <div class="image-canvas-wrap" id="imageCanvasWrap">
+          <canvas id="imageOcrCanvas"></canvas>
+        </div>
+      </div>
+      <div class="ocr-side-panel">
+        <div class="ocr-help">
+          操作方式：<br>
+          1. 在左侧图片上拖拽框选「装备名字」<br>
+          2. 点击「识别当前框选」<br>
+          3. 如识别不准，可手动修改文本再匹配<br>
+          4. 多次识别后批量加入清单
+        </div>
+
+        <div class="crop-preview-box">
+          <div style="color:#888;font-size:.8rem;margin-bottom:.4rem;">当前框选预览</div>
+          <canvas id="cropPreviewCanvas"></canvas>
+        </div>
+
+        <button class="btn" onclick="recognizeSelectedCrop()">识别当前框选</button>
+
+        <div>
+          <div style="color:#888;font-size:.8rem;margin-bottom:.3rem;">OCR / 手动修正文本</div>
+          <textarea id="cropOcrText" class="ocr-text-input" placeholder="识别结果会出现在这里，也可以手动输入装备名"></textarea>
+        </div>
+
+        <button class="btn btn-sm" onclick="matchCropTextManually()">用当前文本匹配</button>
+
+        <div style="border-top:1px solid #333;padding-top:.8rem;">
+          <div style="color:#f0c040;margin-bottom:.5rem;">已识别列表</div>
+          <div id="cropCandidateList" style="display:flex;flex-direction:column;gap:.5rem;max-height:220px;overflow-y:auto;"></div>
+        </div>
+
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button class="btn" onclick="closeImageOcrModal()">关闭</button>
+          <button class="btn" onclick="batchAddCropCandidates()">批量加入清单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+<script>
+  const DEFAULT_EQUIP_LIB = [
+    { name:'点剑轻装甲', group:'点剑套装', prefix:'点剑', slot:'护甲' },
+    { name:'点剑纤维护甲', group:'点剑套装', prefix:'点剑', slot:'护甲' },
+    { name:'点剑重装甲', group:'点剑套装', prefix:'点剑', slot:'护甲' },
+    { name:'点剑重装甲·壹型', group:'点剑套装', prefix:'点剑', slot:'护甲' },
+    { name:'点剑战术手甲', group:'点剑套装', prefix:'点剑', slot:'护手' },
+    { name:'点剑战术手甲·壹型', group:'点剑套装', prefix:'点剑', slot:'护手' },
+    { name:'点剑战术手套', group:'点剑套装', prefix:'点剑', slot:'护手' },
+    { name:'点剑定位信标', group:'点剑套装', prefix:'点剑', slot:'配件' },
+    { name:'点剑短刃', group:'点剑套装', prefix:'点剑', slot:'配件' },
+    { name:'点剑火石', group:'点剑套装', prefix:'点剑', slot:'配件' },
+    { name:'点剑微型滤芯', group:'点剑套装', prefix:'点剑', slot:'配件' },
+
+    { name:'旧锋装甲', group:'旧锋套装', prefix:'旧锋', slot:'护甲' },
+    { name:'旧锋装甲·壹型', group:'旧锋套装', prefix:'旧锋', slot:'护甲' },
+    { name:'旧锋手甲', group:'旧锋套装', prefix:'旧锋', slot:'护手' },
+    { name:'旧锋手甲·壹型', group:'旧锋套装', prefix:'旧锋', slot:'护手' },
+    { name:'旧锋刺刃', group:'旧锋套装', prefix:'旧锋', slot:'配件' },
+    { name:'旧锋刺刃·壹型', group:'旧锋套装', prefix:'旧锋', slot:'配件' },
+
+    { name:'清波轻甲', group:'清波套装', prefix:'清波', slot:'护甲' },
+    { name:'清波重甲', group:'清波套装', prefix:'清波', slot:'护甲' },
+    { name:'清波护手', group:'清波套装', prefix:'清波', slot:'护手' },
+    { name:'清波手甲', group:'清波套装', prefix:'清波', slot:'护手' },
+    { name:'清波定位仪', group:'清波套装', prefix:'清波', slot:'配件' },
+    { name:'清波定位仪·壹型', group:'清波套装', prefix:'清波', slot:'配件' },
+    { name:'清波水罐', group:'清波套装', prefix:'清波', slot:'配件' },
+    { name:'清波竹刃', group:'清波套装', prefix:'清波', slot:'配件' },
+
+    { name:'50式应龙轻甲', group:'50式应龙套装', prefix:'50式应龙', slot:'护甲' },
+    { name:'50式应龙重甲', group:'50式应龙套装', prefix:'50式应龙', slot:'护甲' },
+    { name:'50式应龙重甲·贰型', group:'50式应龙套装', prefix:'50式应龙', slot:'护甲' },
+    { name:'50式应龙重甲·壹型', group:'50式应龙套装', prefix:'50式应龙', slot:'护甲' },
+    { name:'50式应龙护手', group:'50式应龙套装', prefix:'50式应龙', slot:'护手' },
+    { name:'50式应龙护手·壹型', group:'50式应龙套装', prefix:'50式应龙', slot:'护手' },
+    { name:'50式应龙短刃', group:'50式应龙套装', prefix:'50式应龙', slot:'配件' },
+    { name:'50式应龙短刃·壹型', group:'50式应龙套装', prefix:'50式应龙', slot:'配件' },
+    { name:'50式应龙雷达', group:'50式应龙套装', prefix:'50式应龙', slot:'配件' },
+    { name:'50式应龙雷达·贰型', group:'50式应龙套装', prefix:'50式应龙', slot:'配件' },
+    { name:'50式应龙雷达·壹型', group:'50式应龙套装', prefix:'50式应龙', slot:'配件' },
+
+    { name:'落潮轻甲', group:'潮涌套装', prefix:'落潮', slot:'护甲' },
+    { name:'潮涌手甲', group:'潮涌套装', prefix:'潮涌', slot:'护手' },
+    { name:'悬河供氧栓', group:'潮涌套装', prefix:'悬河', slot:'配件' },
+    { name:'浊流切割炬', group:'潮涌套装', prefix:'浊流', slot:'配件' },
+
+    { name:'动火用辅助骨骼', group:'动火用套装', prefix:'动火用', slot:'护甲' },
+    { name:'动火用外骨骼', group:'动火用套装', prefix:'动火用', slot:'护甲' },
+    { name:'动火用手甲', group:'动火用套装', prefix:'动火用', slot:'护手' },
+    { name:'动火用手甲·壹型', group:'动火用套装', prefix:'动火用', slot:'护手' },
+    { name:'动火用手套', group:'动火用套装', prefix:'动火用', slot:'护手' },
+    { name:'动火用测温镜', group:'动火用套装', prefix:'动火用', slot:'配件' },
+    { name:'动火用储能匣', group:'动火用套装', prefix:'动火用', slot:'配件' },
+    { name:'动火用电力匣', group:'动火用套装', prefix:'动火用', slot:'配件' },
+
+    { name:'脉冲式干扰服', group:'脉冲套装', prefix:'脉冲式', slot:'护甲' },
+    { name:'脉冲式手套', group:'脉冲套装', prefix:'脉冲式', slot:'护手' },
+    { name:'脉冲式侵入核', group:'脉冲套装', prefix:'脉冲式', slot:'配件' },
+    { name:'脉冲式探针', group:'脉冲套装', prefix:'脉冲式', slot:'配件' },
+    { name:'脉冲式校准器', group:'脉冲套装', prefix:'脉冲式', slot:'配件' },
+
+    { name:'碾骨披巾', group:'碾骨套装', prefix:'碾骨', slot:'护甲' },
+    { name:'碾骨披巾·壹型', group:'碾骨套装', prefix:'碾骨', slot:'护甲' },
+    { name:'碾骨重护甲', group:'碾骨套装', prefix:'碾骨', slot:'护甲' },
+    { name:'碾骨重护甲·贰型', group:'碾骨套装', prefix:'碾骨', slot:'护甲' },
+    { name:'碾骨重护甲·壹型', group:'碾骨套装', prefix:'碾骨', slot:'护甲' },
+    { name:'碾骨手套', group:'碾骨套装', prefix:'碾骨', slot:'护手' },
+    { name:'碾骨腕带', group:'碾骨套装', prefix:'碾骨', slot:'护手' },
+    { name:'碾骨腕带·壹型', group:'碾骨套装', prefix:'碾骨', slot:'护手' },
+    { name:'碾骨面具', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+    { name:'碾骨面具·贰型', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+    { name:'碾骨面具·壹型', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+    { name:'碾骨小雕像', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+    { name:'碾骨小雕像·贰型', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+    { name:'碾骨小雕像·壹型', group:'碾骨套装', prefix:'碾骨', slot:'配件' },
+
+    { name:'轻超域护板', group:'轻超域套装', prefix:'轻超域', slot:'护甲' },
+    { name:'轻超域护手', group:'轻超域套装', prefix:'轻超域', slot:'护手' },
+    { name:'轻超域轻护手', group:'轻超域套装', prefix:'轻超域', slot:'护手' },
+    { name:'轻超域分析环', group:'轻超域套装', prefix:'轻超域', slot:'配件' },
+    { name:'轻超域腕表', group:'轻超域套装', prefix:'轻超域', slot:'配件' },
+    { name:'轻超域稳定盘', group:'轻超域套装', prefix:'轻超域', slot:'配件' },
+    { name:'轻超域稳定盘·壹型', group:'轻超域套装', prefix:'轻超域', slot:'配件' },
+
+    { name:'壤流轻甲', group:'壤流套装', prefix:'壤流', slot:'护甲' },
+    { name:'壤流护手', group:'壤流套装', prefix:'壤流', slot:'护手' },
+    { name:'壤流短棍', group:'壤流套装', prefix:'壤流', slot:'配件' },
+
+    { name:'拓荒护服', group:'拓荒套装', prefix:'拓荒', slot:'护甲' },
+    { name:'拓荒护甲', group:'拓荒套装', prefix:'拓荒', slot:'护甲' },
+    { name:'拓荒护甲·贰型', group:'拓荒套装', prefix:'拓荒', slot:'护甲' },
+    { name:'拓荒护甲·叁型', group:'拓荒套装', prefix:'拓荒', slot:'护甲' },
+    { name:'拓荒护甲·壹型', group:'拓荒套装', prefix:'拓荒', slot:'护甲' },
+    { name:'拓荒耐蚀手套', group:'拓荒套装', prefix:'拓荒', slot:'护手' },
+    { name:'拓荒纤维手套', group:'拓荒套装', prefix:'拓荒', slot:'护手' },
+    { name:'拓荒纤维手套·壹型', group:'拓荒套装', prefix:'拓荒', slot:'护手' },
+    { name:'拓荒分析仪', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+    { name:'拓荒供氧栓', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+    { name:'拓荒通信器', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+    { name:'拓荒通信器·壹型', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+    { name:'拓荒增量供氧栓', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+    { name:'拓荒增量供氧栓·壹型', group:'拓荒套装', prefix:'拓荒', slot:'配件' },
+
+    { name:'长息装甲', group:'长息套装', prefix:'长息', slot:'护甲' },
+    { name:'长息护手', group:'长息套装', prefix:'长息', slot:'护手' },
+    { name:'长息护手·壹型', group:'长息套装', prefix:'长息', slot:'护手' },
+    { name:'长息辅助臂', group:'长息套装', prefix:'长息', slot:'配件' },
+    { name:'长息蓄电核', group:'长息套装', prefix:'长息', slot:'配件' },
+    { name:'长息蓄电核·壹型', group:'长息套装', prefix:'长息', slot:'配件' },
+
+    { name:'M.I.警用护甲', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护甲' },
+    { name:'M.I.警用护甲·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护甲' },
+    { name:'M.I.警用罩衣', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护甲' },
+    { name:'M.I.警用罩衣·贰型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护甲' },
+    { name:'M.I.警用罩衣·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护甲' },
+    { name:'M.I.警用手环', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护手' },
+    { name:'M.I.警用手环·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护手' },
+    { name:'M.I.警用手套', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护手' },
+    { name:'M.I.警用手套·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'护手' },
+    { name:'M.I.警用臂环', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+    { name:'M.I.警用刺刃', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+    { name:'M.I.警用刺刃·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+    { name:'M.I.警用工具组', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+    { name:'M.I.警用瞄具', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+    { name:'M.I.警用瞄具·壹型', group:'M.I.警用套装', prefix:'M.I.警用', slot:'配件' },
+
+    { name:'生物辅助胸甲', group:'生物辅助套装', prefix:'生物辅助', slot:'护甲' },
+    { name:'生物辅助重甲', group:'生物辅助套装', prefix:'生物辅助', slot:'护甲' },
+    { name:'生物辅助臂甲', group:'生物辅助套装', prefix:'生物辅助', slot:'护手' },
+    { name:'生物辅助手甲', group:'生物辅助套装', prefix:'生物辅助', slot:'护手' },
+    { name:'生物辅助护板', group:'生物辅助套装', prefix:'生物辅助', slot:'配件' },
+    { name:'生物辅助护盾针', group:'生物辅助套装', prefix:'生物辅助', slot:'配件' },
+    { name:'生物辅助接驳器', group:'生物辅助套装', prefix:'生物辅助', slot:'配件' },
+    { name:'生物辅助接驳器·贰型', group:'生物辅助套装', prefix:'生物辅助', slot:'配件' },
+    { name:'生物辅助接驳器·壹型', group:'生物辅助套装', prefix:'生物辅助', slot:'配件' },
+
+    { name:'纾难护甲', group:'', prefix:'', slot:'护甲' },
+    { name:'纾难重甲', group:'', prefix:'', slot:'护甲' },
+    { name:'纾难护手', group:'', prefix:'', slot:'护手' },
+    { name:'纾难手套', group:'', prefix:'', slot:'护手' },
+    { name:'纾难识别牌', group:'', prefix:'', slot:'配件' },
+    { name:'纾难识别牌·壹型', group:'', prefix:'', slot:'配件' },
+    { name:'纾难印章', group:'', prefix:'', slot:'配件' },
+    { name:'纾难印章·壹型', group:'', prefix:'', slot:'配件' }
+  ];
+
+  let equipmentLib = [];
+  let trackingList = [];
+  let ocrMatchedItems = [];
+  let currentOCRText = '';
+
+  function save() {
+    localStorage.setItem('endfield_equip_lib', JSON.stringify(equipmentLib));
+    localStorage.setItem('endfield_track_list', JSON.stringify(trackingList));
+  }
+
+  function load() {
+    const lib = localStorage.getItem('endfield_equip_lib');
+    if (lib) equipmentLib = JSON.parse(lib);
+    else {
+      equipmentLib = DEFAULT_EQUIP_LIB.map((eq, i) => ({ ...eq, id: Date.now() + i }));
+      save();
+    }
+    const track = localStorage.getItem('endfield_track_list');
+    if (track) trackingList = JSON.parse(track);
+  }
+
+  function populateFilterOptions() {
+    const groups = [...new Set(equipmentLib.map(e => e.group).filter(Boolean))];
+    const prefixes = [...new Set(equipmentLib.map(e => e.prefix).filter(Boolean))];
+    const slots = [...new Set(equipmentLib.map(e => e.slot))];
+
+    const gs = document.getElementById('filterGroup');
+    gs.innerHTML = '<option value="全部">全部</option>';
+    groups.sort().forEach(g => {
+      const o = document.createElement('option');
+      o.value = g;
+      o.textContent = g;
+      gs.appendChild(o);
+    });
+    const independentOption = document.createElement('option');
+    independentOption.value = '__INDEPENDENT__';
+    independentOption.textContent = '独立装备';
+    gs.appendChild(independentOption);
+
+    const ps = document.getElementById('filterPrefix');
+    ps.innerHTML = '<option value="全部">全部</option>';
+    prefixes.sort().forEach(p => {
+      const o = document.createElement('option');
+      o.value = p;
+      o.textContent = p;
+      ps.appendChild(o);
+    });
+
+    const ss = document.getElementById('filterSlot');
+    ss.innerHTML = '<option value="全部">全部</option>';
+    slots.sort().forEach(s => {
+      const o = document.createElement('option');
+      o.value = s;
+      o.textContent = s;
+      ss.appendChild(o);
+    });
+  }
+
+  function handleGroupChange() {
+    const groupValue = document.getElementById('filterGroup').value;
+    const prefixSelect = document.getElementById('filterPrefix');
+
+    if (groupValue === '__INDEPENDENT__') {
+      prefixSelect.disabled = true;
+      prefixSelect.value = '全部';
+    } else if (groupValue === '全部') {
+      prefixSelect.disabled = false;
+    } else {
+      const prefixesInGroup = [...new Set(equipmentLib.filter(e => e.group === groupValue).map(e => e.prefix))];
+      if (prefixesInGroup.length === 1) {
+        prefixSelect.value = prefixesInGroup[0];
+        prefixSelect.disabled = true;
+      } else {
+        prefixSelect.value = '全部';
+        prefixSelect.disabled = false;
+      }
+    }
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const groupValue = document.getElementById('filterGroup').value;
+    const prefixValue = document.getElementById('filterPrefix').value;
+    const slotValue = document.getElementById('filterSlot').value;
+    const prefixDisabled = document.getElementById('filterPrefix').disabled;
+
+    const filtered = equipmentLib.filter(e => {
+      if (groupValue === '__INDEPENDENT__' && e.group !== '') return false;
+      if (groupValue !== '全部' && groupValue !== '__INDEPENDENT__' && e.group !== groupValue) return false;
+      if (!prefixDisabled && prefixValue !== '全部' && e.prefix !== prefixValue) return false;
+      if (slotValue !== '全部' && e.slot !== slotValue) return false;
+      return true;
+    });
+
+    renderFilteredResults(filtered);
+  }
+
+  function renderFilteredResults(items) {
+    const container = document.getElementById('filteredResults');
+    if (items.length === 0) {
+      container.innerHTML = '<div class="no-result">没有符合条件的装备</div>';
+      return;
+    }
+
+    container.innerHTML = items.map(eq => `
+      <div class="item-card">
+        <div class="name">${esc(eq.name)}</div>
+        <div class="tags">
+          ${eq.group ? `<span class="tag">组: ${esc(eq.group)}</span>` : '<span class="tag">独立装备</span>'}
+          ${eq.prefix ? `<span class="tag prefix">前缀: ${esc(eq.prefix)}</span>` : ''}
+          <span class="tag slot">${esc(eq.slot)}</span>
+        </div>
+        <div class="add-to-list-row">
+          <input type="number" id="qty_${eq.id}" value="1" min="1" placeholder="数量">
+          <button class="btn btn-sm" onclick="addToTrack(${eq.id})">加入清单</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function addToTrack(eqId) {
+    const eq = equipmentLib.find(e => e.id === eqId);
+    if (!eq) return;
+
+    const need = parseInt(document.getElementById('qty_' + eqId).value) || 1;
+    const existed = trackingList.find(t => t.id === eq.id);
+
+    if (existed) {
+      existed.need += need;
+      alert(`"${eq.name}" 已在清单中，所需数量增至 ${existed.need}`);
+    } else {
+      trackingList.push({
+        id: eq.id,
+        name: eq.name,
+        need,
+        have: 0,
+        group: eq.group,
+        prefix: eq.prefix,
+        slot: eq.slot
+      });
+    }
+
+    save();
+    renderTrackList();
+    updateSummary();
+    document.getElementById('qty_' + eqId).value = 1;
+  }
+
+  function changeHave(index, delta) {
+    trackingList[index].have += delta;
+    if (trackingList[index].have < 0) trackingList[index].have = 0;
+    save();
+    renderTrackList();
+    updateSummary();
+  }
+
+  function removeTrack(index) {
+    trackingList.splice(index, 1);
+    save();
+    renderTrackList();
+    updateSummary();
+  }
+
+  function resetTrack() {
+    if (!confirm('确认清空追踪清单？')) return;
+    trackingList = [];
+    save();
+    renderTrackList();
+    updateSummary();
+  }
+
+  function renderTrackList() {
+    const list = document.getElementById('trackList');
+    list.innerHTML = trackingList.map((t, i) => {
+      const missing = Math.max(0, t.need - t.have);
+      const percent = t.need > 0 ? Math.min(100, Math.round((t.have / t.need) * 100)) : 100;
+      return `
+        <li class="track-item">
+          <div class="track-info">
+            <div class="track-name">${esc(t.name)}</div>
+            <div class="track-detail">${t.group || '独立'} / ${t.prefix || '无前缀'} / ${t.slot}</div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${percent}%;"></div></div>
+          </div>
+          <div class="counter">
+            <button class="btn btn-sm" onclick="changeHave(${i}, -1)">-</button>
+            <strong>${t.have}</strong>
+            <button class="btn btn-sm" onclick="changeHave(${i}, 1)">+</button>
+            <span style="color:#aaa;margin-left:.5rem;">/ ${t.need}</span>
+            ${missing > 0 ? `<span class="missing-badge">缺${missing}</span>` : '<span style="color:#0f0;">齐</span>'}
+            <button class="delete-btn" onclick="removeTrack(${i})">移除</button>
+          </div>
+        </li>
+      `;
+    }).join('');
+  }
+
+  function updateSummary() {
+    const summary = document.getElementById('summary');
+    if (trackingList.length === 0) {
+      summary.style.display = 'none';
+      return;
+    }
+
+    summary.style.display = 'flex';
+    const totalNeed = trackingList.reduce((sum, item) => sum + item.need, 0);
+    const totalHave = trackingList.reduce((sum, item) => sum + Math.min(item.have, item.need), 0);
+
+    document.getElementById('totalNeed').textContent = totalNeed;
+    document.getElementById('totalHave').textContent = totalHave;
+    document.getElementById('totalMissing').textContent = Math.max(0, totalNeed - totalHave);
+    document.getElementById('totalPercent').textContent = (totalNeed > 0 ? Math.round((totalHave / totalNeed) * 100) : 100) + '%';
+  }
+
+  function openManager() {
+    document.getElementById('managerModal').classList.remove('hidden');
+    renderLibList();
+  }
+
+  function closeManager() {
+    document.getElementById('managerModal').classList.add('hidden');
+  }
+
+  function addEquipment() {
+    const name = document.getElementById('newEqName').value.trim();
+    const group = document.getElementById('newEqGroup').value.trim();
+    const prefix = document.getElementById('newEqPrefix').value.trim();
+    const slot = document.getElementById('newEqSlot').value;
+
+    if (!name) {
+      alert('请输入装备名称');
+      return;
+    }
+
+    equipmentLib.push({ id: Date.now(), name, group: group || '', prefix: prefix || '', slot });
+    save();
+
+    ['newEqName', 'newEqGroup', 'newEqPrefix'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+
+    populateFilterOptions();
+    applyFilters();
+    renderLibList();
+  }
+
+  function deleteFromLib(id) {
+    equipmentLib = equipmentLib.filter(e => e.id !== id);
+    save();
+    populateFilterOptions();
+    applyFilters();
+    renderLibList();
+  }
+
+  function renderLibList() {
+    document.getElementById('equipLibList').innerHTML = equipmentLib.map(e => `
+      <div style="display:flex;justify-content:space-between;margin-bottom:.4rem;align-items:center;">
+        <span>${esc(e.name)} (${e.group || '独立'} / ${e.prefix || '无前缀'})</span>
+        <button class="delete-btn" onclick="deleteFromLib(${e.id})">删除</button>
+      </div>
+    `).join('');
+  }
+
+  function normalizeNameText(text) {
+    return String(text || '')
+      .replace(/\s+/g, '')
+      .replace(/[|｜]/g, '')
+      .replace(/[·•∙・]/g, '·')
+      .replace(/[—–-]/g, '·')
+      .replace(/[壹一1IⅠ]/g, '壹')
+      .replace(/[贰二2Ⅱ]/g, '贰')
+      .replace(/[叁三3Ⅲ]/g, '叁')
+      .replace(/短刀/g, '短刃')
+      .replace(/竹刀/g, '竹刃')
+      .replace(/火右/g, '火石')
+      .replace(/战木/g, '战术')
+      .replace(/应龙重甲壹型/g, '应龙重甲·壹型')
+      .replace(/应龙重甲贰型/g, '应龙重甲·贰型')
+      .replace(/[^\u4e00-\u9fa5A-Za-z0-9.·]/g, '');
+  }
+
+  function levenshtein(a, b) {
+    a = normalizeNameText(a);
+    b = normalizeNameText(b);
+    const m = a.length;
+    const n = b.length;
+    const dp = Array.from({ length: m + 1 }, (_, i) =>
+      Array.from({ length: n + 1 }, (_, j) => {
+        if (i === 0) return j;
+        if (j === 0) return i;
+        return 0;
+      })
+    );
+
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1]
+          : Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]) + 1;
+      }
+    }
+    return dp[m][n];
+  }
+
+  function similarity(s1, s2) {
+    s1 = normalizeNameText(s1);
+    s2 = normalizeNameText(s2);
+    const maxLen = Math.max(s1.length, s2.length);
+    if (maxLen === 0) return 0;
+    return 1 - levenshtein(s1, s2) / maxLen;
+  }
+
+function getVariantMark(text) {
+  const normalized = normalizeNameText(text);
+  if (normalized.includes('壹型')) return '壹型';
+  if (normalized.includes('贰型')) return '贰型';
+  if (normalized.includes('叁型')) return '叁型';
+  return '';
+}
+
+function stripVariantMark(text) {
+  return normalizeNameText(text).replace(/·?(壹型|贰型|叁型)/g, '');
+}
+
+function findBestEquipmentMatch(rawText) {
+  const raw = normalizeNameText(rawText);
+  if (!raw) return null;
+
+  const rawVariant = getVariantMark(raw);
+  const rawBase = stripVariantMark(raw);
+
+  let bestEq = null;
+  let bestScore = -1;
+
+  for (const eq of equipmentLib) {
+    const eqName = normalizeNameText(eq.name);
+    const eqVariant = getVariantMark(eqName);
+    const eqBase = stripVariantMark(eqName);
+
+    let score = similarity(raw, eqName);
+
+    if (raw === eqName) score = 1;
+
+    if (rawBase === eqBase) {
+      score += 0.08;
+    }
+
+    if (rawVariant && eqVariant && rawVariant === eqVariant) {
+      score += 0.12;
+    }
+
+    if (rawVariant && rawVariant !== eqVariant) {
+      score -= 0.18;
+    }
+
+    if (!rawVariant && eqVariant) {
+      score -= 0.03;
+    }
+
+    if ((raw.includes(eqName) || eqName.includes(raw)) && rawVariant === eqVariant) {
+      score = Math.max(score, 0.93);
+    } else if (raw.includes(eqName) || eqName.includes(raw)) {
+      score = Math.max(score, 0.88);
+    }
+
+    if (raw.length > eqName.length + 2) {
+      for (let i = 0; i <= raw.length - Math.max(2, eqName.length - 2); i++) {
+        const piece = raw.slice(i, i + eqName.length);
+        let s = similarity(piece, eqName);
+
+        const pieceVariant = getVariantMark(piece);
+        const pieceBase = stripVariantMark(piece);
+
+        if (piece === eqName) s = 1;
+        if (pieceBase === eqBase) s += 0.08;
+        if (pieceVariant && eqVariant && pieceVariant === eqVariant) s += 0.12;
+        if (pieceVariant && pieceVariant !== eqVariant) s -= 0.18;
+
+        if (s > score) score = s;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestEq = eq;
+    }
+  }
+
+  if (bestEq && bestScore >= 0.55) {
+    return { eq: bestEq, score: bestScore };
+  }
+
+  return null;
+}
+  function processOCRText(rawText) {
+    currentOCRText = rawText.trim();
+    const matched = [];
+    const usedIds = new Set();
+    const normalizedFull = normalizeNameText(currentOCRText);
+
+    for (const eq of equipmentLib) {
+      const eqName = normalizeNameText(eq.name);
+      if (normalizedFull.includes(eqName)) {
+        matched.push({ eq, selected: true, qty: 1 });
+        usedIds.add(eq.id);
+      }
+    }
+
+    const lines = currentOCRText
+      .split(/\r?\n|,|，|、|;|；|\s{2,}/)
+      .map(line => line.trim())
+      .filter(line => line.length >= 2);
+
+    for (const line of lines) {
+      const match = findBestEquipmentMatch(line);
+      if (match && !usedIds.has(match.eq.id)) {
+        matched.push({ eq: match.eq, selected: true, qty: 1 });
+        usedIds.add(match.eq.id);
+      }
+    }
+
+    if (matched.length === 0) {
+      alert('未能从文本中匹配到任何装备。可以试试只保留装备名，或使用框选识别。');
+      openPasteModal();
+      document.getElementById('pasteText').value = currentOCRText;
+      return;
+    }
+
+    ocrMatchedItems = matched;
+    showOCRResultModal();
+  }
+
+  function showOCRResultModal() {
+    document.getElementById('ocrMatches').innerHTML = ocrMatchedItems.map((item, idx) => `
+      <div class="ocr-result-item">
+        <label><input type="checkbox" ${item.selected ? 'checked' : ''} onchange="ocrMatchedItems[${idx}].selected=this.checked"> ${esc(item.eq.name)} (${item.eq.group || '独立'})</label>
+        <input type="number" value="${item.qty}" min="1" style="width:60px;" onchange="ocrMatchedItems[${idx}].qty=parseInt(this.value)||1">
+      </div>
+    `).join('');
+
+    const rawTextBox = document.getElementById('ocrRawText');
+    rawTextBox.textContent = currentOCRText || '(无)';
+    rawTextBox.style.display = 'none';
+    document.getElementById('ocrResultModal').classList.remove('hidden');
+  }
+
+  function toggleRawText() {
+    const rawTextBox = document.getElementById('ocrRawText');
+    rawTextBox.style.display = rawTextBox.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function closeOCRResult() {
+    document.getElementById('ocrResultModal').classList.add('hidden');
+  }
+
+  function batchAddToTrack() {
+    let added = 0;
+    for (const item of ocrMatchedItems) {
+      if (!item.selected) continue;
+      const existed = trackingList.find(t => t.id === item.eq.id);
+      if (existed) existed.need += item.qty;
+      else {
+        trackingList.push({
+          id: item.eq.id,
+          name: item.eq.name,
+          need: item.qty,
+          have: 0,
+          group: item.eq.group,
+          prefix: item.eq.prefix,
+          slot: item.eq.slot
+        });
+      }
+      added++;
+    }
+    save();
+    renderTrackList();
+    updateSummary();
+    closeOCRResult();
+    alert(`已添加 ${added} 件装备到追踪清单`);
+  }
+
+  const uploadBtn = document.getElementById('uploadBtn');
+  const ocrFileInput = document.getElementById('ocrFileInput');
+  const ocrLoading = document.getElementById('ocrLoading');
+  uploadBtn.addEventListener('click', () => ocrFileInput.click());
+
+  let imageOcrImg = null;
+  let imageOcrCanvas = null;
+  let imageOcrCtx = null;
+  let cropPreviewCanvas = null;
+  let cropPreviewCtx = null;
+  let imageScale = 1;
+  let cropRect = null;
+  let isDraggingCrop = false;
+  let dragStart = null;
+  let cropCandidates = [];
+
+  function handleOCRUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      imageOcrImg = img;
+      URL.revokeObjectURL(url);
+      openImageOcrModal();
+      initImageOcrCanvas();
+      ocrFileInput.value = '';
+    };
+
+    img.onerror = () => {
+      alert('图片加载失败，请换一张图试试。');
+      URL.revokeObjectURL(url);
+      ocrFileInput.value = '';
+    };
+
+    img.src = url;
+  }
+
+  function openImageOcrModal() {
+    document.getElementById('imageOcrModal').classList.remove('hidden');
+  }
+
+  function closeImageOcrModal() {
+    document.getElementById('imageOcrModal').classList.add('hidden');
+  }
+
+  function initImageOcrCanvas() {
+    imageOcrCanvas = document.getElementById('imageOcrCanvas');
+    imageOcrCtx = imageOcrCanvas.getContext('2d');
+    cropPreviewCanvas = document.getElementById('cropPreviewCanvas');
+    cropPreviewCtx = cropPreviewCanvas.getContext('2d');
+
+    const maxDisplayWidth = 640;
+    imageScale = Math.min(1, maxDisplayWidth / imageOcrImg.width);
+
+    imageOcrCanvas.width = Math.round(imageOcrImg.width * imageScale);
+    imageOcrCanvas.height = Math.round(imageOcrImg.height * imageScale);
+
+    cropRect = null;
+    dragStart = null;
+    cropCandidates = [];
+    document.getElementById('cropOcrText').value = '';
+    renderCropCandidates();
+    drawImageOcrCanvas();
+
+    imageOcrCanvas.onmousedown = startCropDrag;
+    imageOcrCanvas.onmousemove = moveCropDrag;
+    imageOcrCanvas.onmouseup = endCropDrag;
+    imageOcrCanvas.onmouseleave = endCropDrag;
+
+    imageOcrCanvas.ontouchstart = startCropDragTouch;
+    imageOcrCanvas.ontouchmove = moveCropDragTouch;
+    imageOcrCanvas.ontouchend = endCropDrag;
+  }
+
+  function drawImageOcrCanvas() {
+    if (!imageOcrImg || !imageOcrCtx) return;
+
+    imageOcrCtx.clearRect(0, 0, imageOcrCanvas.width, imageOcrCanvas.height);
+    imageOcrCtx.drawImage(imageOcrImg, 0, 0, imageOcrCanvas.width, imageOcrCanvas.height);
+
+    if (cropRect) {
+      imageOcrCtx.save();
+      imageOcrCtx.strokeStyle = '#f0c040';
+      imageOcrCtx.lineWidth = 2;
+      imageOcrCtx.setLineDash([6, 4]);
+      imageOcrCtx.strokeRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+      imageOcrCtx.fillStyle = 'rgba(240,192,64,0.12)';
+      imageOcrCtx.fillRect(cropRect.x, cropRect.y, cropRect.w, cropRect.h);
+      imageOcrCtx.restore();
+    }
+
+    updateCropPreview();
+  }
+
+  function getCanvasPoint(e) {
+    const rect = imageOcrCanvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (imageOcrCanvas.width / rect.width),
+      y: (e.clientY - rect.top) * (imageOcrCanvas.height / rect.height)
+    };
+  }
+
+  function normalizeCropRect(a, b) {
+    return {
+      x: Math.min(a.x, b.x),
+      y: Math.min(a.y, b.y),
+      w: Math.abs(a.x - b.x),
+      h: Math.abs(a.y - b.y)
+    };
+  }
+
+  function startCropDrag(e) {
+    e.preventDefault();
+    isDraggingCrop = true;
+    dragStart = getCanvasPoint(e);
+    cropRect = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+    drawImageOcrCanvas();
+  }
+
+  function moveCropDrag(e) {
+    if (!isDraggingCrop) return;
+    e.preventDefault();
+    cropRect = normalizeCropRect(dragStart, getCanvasPoint(e));
+    drawImageOcrCanvas();
+  }
+
+  function endCropDrag() {
+    if (!isDraggingCrop) return;
+    isDraggingCrop = false;
+    if (cropRect && (cropRect.w < 8 || cropRect.h < 8)) cropRect = null;
+    drawImageOcrCanvas();
+  }
+
+  function getTouchPoint(touchEvent) {
+    const touch = touchEvent.touches[0];
+    return getCanvasPoint(touch);
+  }
+
+  function startCropDragTouch(e) {
+    e.preventDefault();
+    isDraggingCrop = true;
+    dragStart = getTouchPoint(e);
+    cropRect = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+    drawImageOcrCanvas();
+  }
+
+  function moveCropDragTouch(e) {
+    if (!isDraggingCrop) return;
+    e.preventDefault();
+    cropRect = normalizeCropRect(dragStart, getTouchPoint(e));
+    drawImageOcrCanvas();
+  }
+
+  function getOriginalCropRect() {
+    return {
+      x: Math.max(0, Math.round(cropRect.x / imageScale)),
+      y: Math.max(0, Math.round(cropRect.y / imageScale)),
+      w: Math.min(imageOcrImg.width, Math.round(cropRect.w / imageScale)),
+      h: Math.min(imageOcrImg.height, Math.round(cropRect.h / imageScale))
+    };
+  }
+
+  function updateCropPreview() {
+    if (!cropPreviewCtx) return;
+
+    cropPreviewCanvas.width = 240;
+    cropPreviewCanvas.height = 80;
+    cropPreviewCtx.clearRect(0, 0, cropPreviewCanvas.width, cropPreviewCanvas.height);
+    cropPreviewCtx.fillStyle = '#000';
+    cropPreviewCtx.fillRect(0, 0, cropPreviewCanvas.width, cropPreviewCanvas.height);
+
+    if (!cropRect || cropRect.w <= 0 || cropRect.h <= 0) return;
+
+    const src = getOriginalCropRect();
+    const ratio = Math.min(cropPreviewCanvas.width / src.w, cropPreviewCanvas.height / src.h);
+    const drawWidth = src.w * ratio;
+    const drawHeight = src.h * ratio;
+    const drawX = (cropPreviewCanvas.width - drawWidth) / 2;
+    const drawY = (cropPreviewCanvas.height - drawHeight) / 2;
+
+    cropPreviewCtx.drawImage(
+      imageOcrImg,
+      src.x, src.y, src.w, src.h,
+      drawX, drawY, drawWidth, drawHeight
+    );
+  }
+
+  function makePreprocessedCanvas(options = {}) {
+    const { invert = false, threshold = 150 } = options;
+    if (!cropRect || cropRect.w <= 0 || cropRect.h <= 0) return null;
+
+    const src = getOriginalCropRect();
+    const scale = 4;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = Math.max(1, src.w * scale);
+    canvas.height = Math.max(1, src.h * scale);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(imageOcrImg, src.x, src.y, src.w, src.h, 0, 0, canvas.width, canvas.height);
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      gray = (gray - 128) * 1.8 + 128;
+      gray = Math.max(0, Math.min(255, gray));
+      let value = gray > threshold ? 255 : 0;
+      if (invert) value = 255 - value;
+      data[i] = value;
+      data[i + 1] = value;
+      data[i + 2] = value;
+      data[i + 3] = 255;
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+    return canvas;
+  }
+
+  async function recognizeSelectedCrop() {
+    if (!cropRect || cropRect.w < 8 || cropRect.h < 8) {
+      alert('请先框选装备名字区域。');
+      return;
+    }
+
+    ocrLoading.classList.remove('hidden');
+
+    try {
+      const variants = [
+        { invert: false, threshold: 120 },
+        { invert: false, threshold: 150 },
+        { invert: false, threshold: 180 },
+        { invert: true, threshold: 120 },
+        { invert: true, threshold: 150 },
+        { invert: true, threshold: 180 }
+      ];
+
+      let best = { raw: '', eq: null, score: 0 };
+
+      for (const opt of variants) {
+        const canvas = makePreprocessedCanvas(opt);
+        if (!canvas) continue;
+
+        const result = await Tesseract.recognize(canvas, 'chi_sim+eng', {
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/worker.min.js',
+          tessedit_pageseg_mode: '7',
+          preserve_interword_spaces: '1'
+        });
+
+        const raw = (result.data.text || '').trim();
+        const match = findBestEquipmentMatch(raw);
+
+        if (match && match.score > best.score) {
+          best = { raw, eq: match.eq, score: match.score };
+        }
+
+        if (best.score >= 0.88) break;
+      }
+
+      document.getElementById('cropOcrText').value = best.raw || '';
+
+      if (best.eq) {
+        addCropCandidate(best.eq, best.raw, best.score);
+      } else {
+        alert('这块区域没能稳定匹配到装备名，可以手动修改文本后点“用当前文本匹配”。');
+      }
+    } catch (err) {
+      alert('框选识别失败：' + err.message);
+    } finally {
+      ocrLoading.classList.add('hidden');
+    }
+  }
+
+  function matchCropTextManually() {
+    const text = document.getElementById('cropOcrText').value.trim();
+    if (!text) {
+      alert('请输入或保留一段识别文本。');
+      return;
+    }
+
+    const match = findBestEquipmentMatch(text);
+    if (!match) {
+      alert('没匹配到装备，可以再改一下文本，比如只保留装备名。');
+      return;
+    }
+
+    addCropCandidate(match.eq, text, match.score);
+  }
+
+  function addCropCandidate(eq, rawText, score) {
+    const existed = cropCandidates.find(item => item.eq.id === eq.id);
+
+    if (existed) {
+      existed.qty += 1;
+      existed.rawText = rawText;
+      existed.score = Math.max(existed.score, score);
+    } else {
+      cropCandidates.push({
+        eq,
+        rawText,
+        score,
+        qty: 1,
+        selected: true
+      });
+    }
+
+    renderCropCandidates();
+  }
+
+  function removeCropCandidate(index) {
+    cropCandidates.splice(index, 1);
+    renderCropCandidates();
+  }
+
+  function renderCropCandidates() {
+    const box = document.getElementById('cropCandidateList');
+    if (!box) return;
+
+    if (cropCandidates.length === 0) {
+      box.innerHTML = '<div style="color:#666;font-size:.85rem;">暂无识别结果</div>';
+      return;
+    }
+
+    box.innerHTML = cropCandidates.map((item, index) => `
+      <div class="crop-candidate">
+        <div class="crop-candidate-row">
+          <label>
+            <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="cropCandidates[${index}].selected=this.checked">
+            <strong>${esc(item.eq.name)}</strong>
+          </label>
+          <button class="delete-btn" onclick="removeCropCandidate(${index})">删</button>
+        </div>
+        <small>原文：${esc(item.rawText || '无')}</small>
+        <small>匹配度：${Math.round(item.score * 100)}%</small>
+        <div class="crop-candidate-row">
+          <span style="color:#888;">数量</span>
+          <input type="number" value="${item.qty}" min="1" style="width:60px;background:#121212;border:1px solid #555;color:#fff;padding:.25rem;border-radius:3px;" onchange="cropCandidates[${index}].qty=parseInt(this.value)||1">
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function batchAddCropCandidates() {
+    let added = 0;
+
+    for (const item of cropCandidates) {
+      if (!item.selected) continue;
+
+      const existed = trackingList.find(t => t.id === item.eq.id);
+      if (existed) existed.need += item.qty;
+      else {
+        trackingList.push({
+          id: item.eq.id,
+          name: item.eq.name,
+          need: item.qty,
+          have: 0,
+          group: item.eq.group,
+          prefix: item.eq.prefix,
+          slot: item.eq.slot
+        });
+      }
+
+      added++;
+    }
+
+    if (added === 0) {
+      alert('没有选择任何装备。');
+      return;
+    }
+
+    save();
+    renderTrackList();
+    updateSummary();
+    cropCandidates = [];
+    renderCropCandidates();
+    closeImageOcrModal();
+    alert(`已添加 ${added} 件装备到追踪清单`);
+  }
+
+  function openPasteModal() {
+    document.getElementById('pasteModal').classList.remove('hidden');
+  }
+
+  function closePasteModal() {
+    document.getElementById('pasteModal').classList.add('hidden');
+  }
+
+  function parsePastedText() {
+    const text = document.getElementById('pasteText').value.trim();
+    if (!text) {
+      alert('请粘贴文本');
+      return;
+    }
+    processOCRText(text);
+    closePasteModal();
+  }
+
+  function esc(str) {
+    const div = document.createElement('div');
+    div.appendChild(document.createTextNode(str));
+    return div.innerHTML;
+  }
+
+  load();
+  populateFilterOptions();
+  applyFilters();
+  renderTrackList();
+  updateSummary();
+</script>
+</body>
+</html>
